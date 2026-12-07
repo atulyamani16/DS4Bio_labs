@@ -1,0 +1,144 @@
+---
+title: "ga7_Ind"
+author: "DS26"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## General Instruction
+
+In this lab, we will learn to  
+
+- Write statistical models using Wilkinson-Rogers notation 
+
+- Determine the number of independent variables (columns) in the final model fitting using model.matrix function
+
+- Interpret the meaning of model output regarding coefficients, p-values, r^2
+
+Note: Complete the Q1 and Q2 independently before starting Q3. Group discussion is only allowed for Q3.
+
+## Q1
+```{r libraries, message=FALSE}
+library(tidyverse)
+library(modelr)
+options(na.action = na.warn)
+```
+
+Q1: Basic linear model with factors and covariates
+
+In studying plant growth of species A, researchers are investigating the 
+effects of soil type (SoilType, with levels "clay", "loam", and "sandy") 
+and soil nitrogen (Total Kjeldahl Nitrogen [TKN]) on the height. 
+The input dataset has three columns: height, SoilType, TKN (see `Q1.csv`)
+
+```{r q1_data}
+q1 <- read_csv("Q1.csv")
+q1
+```
+
+
+A. (0.5 pt) How would you use Wilkinson-Rogers notation to write the statistical model?
+For each predictor in the model, explain whether they are covariate or factors?
+
+```{r q1a}
+mod_q1 <- lm(height ~ SoilType + TKN, data = q1)
+```
+
+>Answer: height ~ SoilType + TKN. SoilType is a factor (categorical variable with three levels: clay, loam, sandy). TKN is a covariate (numerical, quantitative measurement of soil nitrogen)
+
+
+B1. (1 pt) How many independent variables do we get in the corresponding model matrix?
+[Hint: after constructing the model, try model.matrix(model) or summary(model)]
+Explain why the actual number of independent variables are different from the model notations in A.
+
+```{r q1b1}
+model_matrix(q1, height ~ SoilType + TKN)
+summary(mod_q1)
+```
+
+>Answer: We get 4 independent variables corresponding to the model matrix, as we see 4 columns (Intercept, SoilTypeloam, SoilTypesandy, and TKN). The actual number of independent variables are different from the model notations in A which only shows 2. R however adds an intercept by default. A factor can’t enter as one numeric column, so SoilType becomes a false column. Only 2 are needed (levels − 1), so a clay column would duplicate the intercept, and clay becomes the reference.
+
+
+B2. (1 pt) In the model matrix, the intercept column is all 1, covariate columns are numerical numbers, 
+while columns constructed from factors are 0 or 1, explain the meaning of these entries.
+
+>Answer: The intercept column estimates the baseline height for the reference at TKN = 0. The TKN values get multiplied by its slope of height change per TKN. Factor columns on the other hand are indicators. They are filled in with a 1 if the plant was able to grow in the soil, or a 0 if not.
+
+
+
+Q2: Two way anova with interaction
+
+Mice of different sex (factor with two levels) and 
+two age classes (factor with two levels, newborn vs. 10 weeks) are infected with virus A at week 0. 
+Each sex and age combination has 25 individuals.
+Prevalence and Densities of virus particles are measured at week 2. 
+The input dataset has five columns: mouse_id, sex, ageClass, 
+virusPA(0 refers to no infection, 1 refers to infected), 
+virusDensity (measures the density of viruses)  (see `Q2.csv`)
+
+```{r q2_data}
+q2 <- read_csv("Q2.csv")
+q2
+```
+
+
+A. (0.5 pt) How would you write a model to test the effect of age and sex on the disease susceptibility
+assuming an interaction between sex and age classes? Here, use virusPA as the response variable.
+i.e., whether different age/sex impacts the likelihood of a mouse getting infected.
+
+```{r q2a}
+mod_q2 <- lm(virusPA ~ sex * ageClass, data = q2)
+```
+
+>Answer: To test the effect of age and sex on the disease susceptibility assumining an interaction between sex and age classes, we can make a model of (virusPA ~ sex * ageClass). This then becomes 
+(virusPA ~ sex * ageClass + sex:ageClass). The * operator includes both main effects of sex and age class plus their interaction term, allowing the age effect on likelihood of mouse infection to differ between sexes.
+
+B. (1 pt) How many independent variables do we get in the corresponding model matrix?
+Explain the meaning of each column
+
+```{r q2b}
+model_matrix(q2, virusPA ~ sex * ageClass)
+summary(mod_q2)
+```
+
+>Answer: There are 4 independent variables (columns) in the corresponding model matrix. Intercept = infection prevalence of 10-week females, sexM = 1 if male, ageClassnewborn = 1 if newborn, sexM:ageClassnewborn = 1 only for newborn males.
+
+
+
+C. (1 pt) If the interaction term between sex and ageClass is significant, what does the result represent?
+
+>Answer: If the interaction term between sex and ageClass is significant, this means that the effect of age on infection likelihood differs between sexes. The main effects of sex or age cannot be interpreted alone and each sex–age combination must be considered.
+
+
+D. (1 pt) If the researchers decide to test the following hypothesis using a mean-reference model: 
+ Older mice are less susceptible to virus A regardless of sex (use virusPA)
+ How would you write the model? Which age group should serve as the reference and why?
+
+```{r q2d}
+mod_q2d <- lm(virusPA ~ I(ageClass == "10w"), data = q2)
+model_matrix(q2, virusPA ~ I(ageClass == "10w"))
+summary(mod_q2d)
+```
+
+>Answer: We would write the model virusPA ~ I(ageClass == "10w"). Newborn should be the reference because the hypothesis compares older mice against younger ones. β1 is newborn infection prevalence, and β2 is how much older mice differ from it. 
+
+E. (1 pt) What if the researcher tests the following model:
+
+ virusPA = beta_1 + beta_2 * (ageClass==10w)
+ and obtains a positive estimation of beta_2 (i.e., beta_2>0), with p_value equals 0.01
+ Interpret what this means about susceptibility in older mice.
+
+
+>Answer: β2 > 0 means 10-week mice have a higher infection prevalence than newborns. With p = 0.01 (less than 0.05), this difference is significant. Older mice are thus more susceptible, so the hypothesis that older mice are less susceptible is rejected.
+
+
+# Helpful info
+
+- In RStudio, `Ctrl+Alt+I` (`Cmd+Option+I` on the Mac) inserts a new code chunk, and `Ctrl+Shift+K` (`Cmd+Shift+K` on the Mac) knits the document.
